@@ -64,8 +64,9 @@ All three need these public pages (already built in): `https://YOUR_DOMAIN/priva
 
 ### 5. AI
 Create an API key at console.anthropic.com and set `ANTHROPIC_API_KEY`.
-The app uses Claude Opus 5.5 (medium effort for captions, high for planning). If a request is declined,
-the API retries it on a fallback model automatically.
+Captions use Claude Haiku 5.5 and the weekly planner uses Claude Sonnet 5.5, both at medium effort.
+Override them with `AI_CAPTION_MODEL` and `AI_PLAN_MODEL`. If a planner request is declined, the API retries
+it on a fallback model automatically. Each AI call logs its token usage in the Vercel logs.
 
 ## Local development
 

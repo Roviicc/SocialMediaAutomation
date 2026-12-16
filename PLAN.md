@@ -33,7 +33,7 @@ Users: **single user (the owner), internal tool.** Login is one password (`APP_P
 | Hosting | Vercel |
 | Database, login, file storage | Supabase (Postgres, Auth, Storage) |
 | Scheduled jobs | Supabase pg_cron calls `/api/cron/publish` every minute; retries and token refresh happen there |
-| AI | Claude API, Opus 5.5 only (medium effort for captions, high for planning), structured outputs |
+| AI | Claude API: Haiku 5.5 for captions, Sonnet 5.5 for planning (medium effort), structured outputs |
 | Token security | AES-256-GCM encryption, key kept in an environment variable |
 | Login | One password (`APP_PASSWORD`), signed httpOnly cookie |
 

@@ -5,7 +5,12 @@ import { z } from "zod";
 import { optionalEnv } from "./env";
 import { CAPTION_LIMIT, PLATFORM_LABEL, type Platform } from "./types";
 
-const MODEL = () => optionalEnv("AI_MODEL", "claude-opus-5-5");
+// Cheap model for short captions, a stronger one for multi-day plans. Override either in Vercel.
+const CAPTION_MODEL = () => optionalEnv("AI_CAPTION_MODEL", "claude-haiku-5-5");
+const PLAN_MODEL = () => optionalEnv("AI_PLAN_MODEL", "claude-sonnet-5-5");
+
+// Server-side refusal fallbacks exist for these models only (not Haiku).
+const SUPPORTS_FALLBACK = /^claude-(opus-5|sonnet-5-5|fable-5)/;
 
 let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic());
@@ -21,8 +26,9 @@ const STYLE_GUIDE = `Platform style guide:
 - TikTok: short and punchy, hook first, 3-6 hashtags. Max ${CAPTION_LIMIT.tiktok} characters.
 Write in the same language as the user's idea. Never invent facts, prices, dates or links the user did not give.`;
 
-// One structured-output call. Refusals fall back to another model server-side.
+// One structured-output call. Where supported, refusals fall back to another model server-side.
 async function structured<T extends z.ZodType>(
+  model: string,
   schema: T,
   system: string,
   prompt: string,
@@ -31,10 +37,11 @@ async function structured<T extends z.ZodType>(
   label: string,
 ): Promise<z.infer<T>> {
   const response = await anthropic().beta.messages.parse({
-    model: MODEL(),
+    model,
     max_tokens: maxTokens,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    ...(SUPPORTS_FALLBACK.test(model)
+      ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+      : {}),
     output_config: { effort, format: betaZodOutputFormat(schema) },
     system,
     messages: [{ role: "user", content: prompt }],
@@ -74,6 +81,7 @@ export async function writeCaptions(input: {
 }): Promise<CaptionResult> {
   const platforms = input.platforms.length ? input.platforms : (["facebook", "instagram", "linkedin", "tiktok"] as Platform[]);
   return structured(
+    CAPTION_MODEL(),
     CaptionSchema,
     `You write social media posts for the owner of this tool. ${STYLE_GUIDE}`,
     `Idea or draft:
@@ -120,6 +128,7 @@ export type PlannerContext = {
 
 export async function planSchedule(ctx: PlannerContext): Promise<Plan> {
   return structured(
+    PLAN_MODEL(),
     PlanSchema,
     `You are the social media scheduler for the owner of this tool. You plan posts from their post bank onto their connected accounts.
 Rules:
