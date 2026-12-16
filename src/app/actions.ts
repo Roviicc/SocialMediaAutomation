@@ -229,7 +229,12 @@ export async function aiWrite(_prev: AiWriteState, formData: FormData): Promise<
   await requireOwner();
   const idea = String(formData.get("idea") ?? "").trim();
   if (!idea) return { error: "Write an idea or a draft first." };
-  const platforms = formData.getAll("platform").map(String).filter((p): p is Platform => PLATFORMS.includes(p as Platform));
+  let platforms = formData.getAll("platform").map(String).filter((p): p is Platform => PLATFORMS.includes(p as Platform));
+  if (!platforms.length) {
+    // Nothing ticked: only write captions for platforms that are actually connected.
+    const rows = check(await db().from("accounts").select("platform").eq("status", "active")) as { platform: Platform }[];
+    platforms = [...new Set(rows.map((r) => r.platform))];
+  }
   try {
     return { result: await writeCaptions({ idea, platforms, tone: String(formData.get("tone") ?? "") }) };
   } catch (e) {
@@ -261,7 +266,7 @@ export async function aiPlan(_prev: AiPlanState, formData: FormData): Promise<Ai
   if (!accounts.length) return { error: "Connect (or select) at least one active account first." };
 
   const posts = check(
-    await db().from("posts").select("*").neq("status", "archived").order("updated_at", { ascending: false }).limit(150),
+    await db().from("posts").select("*").neq("status", "archived").order("updated_at", { ascending: false }).limit(60),
   ) as Post[];
 
   const now = new Date();
@@ -286,7 +291,7 @@ export async function aiPlan(_prev: AiPlanState, formData: FormData): Promise<Ai
       posts: posts.map((p) => ({
         id: p.id,
         title: p.title,
-        content: p.content.slice(0, 1200),
+        content: p.content.slice(0, 600),
         tags: p.tags,
         status: p.status,
         media: p.media.length ? p.media.map((m) => m.type).join(", ") : "none",

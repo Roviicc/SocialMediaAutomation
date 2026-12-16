@@ -27,16 +27,22 @@ async function structured<T extends z.ZodType>(
   system: string,
   prompt: string,
   effort: "medium" | "high",
+  maxTokens: number,
+  label: string,
 ): Promise<z.infer<T>> {
   const response = await anthropic().beta.messages.parse({
     model: MODEL(),
-    max_tokens: 16000,
+    max_tokens: maxTokens,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort, format: betaZodOutputFormat(schema) },
     system,
     messages: [{ role: "user", content: prompt }],
   });
+  // Token use per call shows up in the Vercel logs, so spending is easy to check.
+  console.info(
+    `[ai] ${label}: ${response.usage.input_tokens} in, ${response.usage.output_tokens} out (${response.model})`,
+  );
   if (response.stop_reason === "refusal") {
     throw new Error("The AI declined this request. Try rephrasing it.");
   }
@@ -78,6 +84,8 @@ ${input.tone ? `Tone: ${input.tone}\n` : ""}Write a title, a general version, an
       .map((p) => `${p} (${PLATFORM_LABEL[p]})`)
       .join(", ")}.`,
     "medium",
+    6000,
+    "captions",
   );
 }
 
@@ -137,6 +145,8 @@ ${JSON.stringify(ctx.posts)}
 
 Already scheduled (JSON):
 ${JSON.stringify(ctx.alreadyScheduled)}`,
-    "high",
+    "medium",
+    12000,
+    "planner",
   );
 }
