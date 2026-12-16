@@ -55,9 +55,10 @@ create table if not exists scheduled_posts (
 
 create index if not exists scheduled_posts_due_idx on scheduled_posts (status, run_at);
 create index if not exists scheduled_posts_post_idx on scheduled_posts (post_id);
+create index if not exists scheduled_posts_account_idx on scheduled_posts (account_id);
 
 -- Keep updated_at fresh
-create or replace function touch_updated_at() returns trigger language plpgsql as $$
+create or replace function touch_updated_at() returns trigger language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
