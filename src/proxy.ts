@@ -3,7 +3,7 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 // Everything is private except the login page, the legal pages the platforms review,
 // and the scheduler endpoint (which checks its own secret).
-const PUBLIC_PATHS = ["/login", "/privacy", "/terms", "/api/cron"];
+const PUBLIC_PATHS = ["/login", "/privacy", "/terms", "/data-deletion", "/api/cron"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
