@@ -6,8 +6,10 @@ and let AI draft, adapt and schedule posts for you.
 Target platforms (direct APIs, developer apps configured by the owner):
 **Facebook Pages, Instagram (Business/Creator), LinkedIn, TikTok.**
 
-Users: **single user (the owner) for now.** Every table still carries `user_id`, so team
-workspaces can be added later without reworking the database.
+Users: **single user (the owner), internal tool.** Login is one password (`APP_PASSWORD`); no user accounts.
+
+> **Status:** built. See `README.md` for setup. Changes from the first draft: password login instead of
+> Supabase Auth, and Supabase `pg_cron` runs the publisher every minute instead of Trigger.dev (one less service).
 
 ---
 
@@ -30,9 +32,10 @@ workspaces can be added later without reworking the database.
 | Website and backend | Next.js (App Router) + TypeScript, Tailwind CSS, shadcn/ui |
 | Hosting | Vercel |
 | Database, login, file storage | Supabase (Postgres, Auth, Storage) |
-| Scheduled jobs | Trigger.dev (or Inngest): delayed jobs, retries, cron for token refresh |
-| AI | Claude API with tool use (Sonnet for writing, Haiku for cheap bulk jobs) |
-| Token security | AES-256-GCM encryption, key kept in an environment variable (or Supabase Vault) |
+| Scheduled jobs | Supabase pg_cron calls `/api/cron/publish` every minute; retries and token refresh happen there |
+| AI | Claude API, Opus 5.5 only (medium effort for captions, high for planning), structured outputs |
+| Token security | AES-256-GCM encryption, key kept in an environment variable |
+| Login | One password (`APP_PASSWORD`), signed httpOnly cookie |
 
 ## 3. Developer app checklist
 
