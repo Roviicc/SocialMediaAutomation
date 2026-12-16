@@ -60,17 +60,31 @@ export async function metaCallback(code: string): Promise<ConnectedAccount[]> {
     })}`,
   );
 
-  const pages: PageRow[] = [];
-  let next: string | undefined = `${GRAPH}/me/accounts?${new URLSearchParams({
-    fields:
-      "id,name,access_token,picture{url},instagram_business_account{id,username,name,profile_picture_url}",
-    limit: "100",
-    access_token: longLived.access_token,
-  })}`;
-  while (next) {
-    const page: { data: PageRow[]; paging?: { next?: string } } = await api("meta", next);
-    pages.push(...page.data);
-    next = page.paging?.next;
+  const listPages = async (fields: string): Promise<PageRow[]> => {
+    const rows: PageRow[] = [];
+    let next: string | undefined = `${GRAPH}/me/accounts?${new URLSearchParams({
+      fields,
+      limit: "100",
+      access_token: longLived.access_token,
+    })}`;
+    while (next) {
+      const page: { data: PageRow[]; paging?: { next?: string } } = await api("meta", next);
+      rows.push(...page.data);
+      next = page.paging?.next;
+    }
+    return rows;
+  };
+
+  const PAGE_FIELDS = "id,name,access_token,picture{url}";
+  let pages: PageRow[];
+  try {
+    pages = await listPages(
+      `${PAGE_FIELDS},instagram_business_account{id,username,name,profile_picture_url}`,
+    );
+  } catch (err) {
+    // Without the Instagram permissions Meta can refuse the Instagram field: connect Pages only.
+    if (!(err instanceof PlatformError)) throw err;
+    pages = await listPages(PAGE_FIELDS);
   }
 
   if (pages.length === 0) {
