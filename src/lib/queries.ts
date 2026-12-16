@@ -89,3 +89,26 @@ export async function requestTime(): Promise<number> {
   await connection();
   return Date.now();
 }
+
+export type AiUsage = { requests: number; inputTokens: number; outputTokens: number; costUsd: number };
+
+// AI usage since the start of the current month (UTC).
+export async function aiUsageThisMonth(): Promise<AiUsage> {
+  const now = new Date(await requestTime());
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const { data, error } = await db()
+    .from("ai_usage")
+    .select("input_tokens, output_tokens, cost_usd")
+    .gte("created_at", start);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { input_tokens: number; output_tokens: number; cost_usd: number | string | null }[];
+  return rows.reduce<AiUsage>(
+    (sum, r) => ({
+      requests: sum.requests + 1,
+      inputTokens: sum.inputTokens + r.input_tokens,
+      outputTokens: sum.outputTokens + r.output_tokens,
+      costUsd: sum.costUsd + Number(r.cost_usd ?? 0),
+    }),
+    { requests: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 },
+  );
+}

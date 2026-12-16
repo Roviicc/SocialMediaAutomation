@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { db } from "./db";
 import { optionalEnv } from "./env";
 import { CAPTION_LIMIT, PLATFORM_LABEL, type Platform } from "./types";
 
@@ -26,6 +27,28 @@ const STYLE_GUIDE = `Platform style guide:
 - TikTok: short and punchy, hook first, 3-6 hashtags. Max ${CAPTION_LIMIT.tiktok} characters.
 Write in the same language as the user's idea. Never invent facts, prices, dates or links the user did not give.`;
 
+// List prices in USD per million tokens (input, output). Haiku 5.5's price is for prompts up to 100K tokens.
+const PRICES: { match: RegExp; input: number; output: number }[] = [
+  { match: /^claude-haiku-5-5/, input: 0.1, output: 0.5 },
+  { match: /^claude-sonnet-5/, input: 2, output: 10 },
+  { match: /^claude-opus-5-5/, input: 4, output: 20 },
+  { match: /^claude-opus-(5|4-[678])/, input: 5, output: 25 },
+];
+
+export function estimateCost(model: string, input: number, output: number): number | null {
+  const price = PRICES.find((p) => p.match.test(model));
+  return price ? (input * price.input + output * price.output) / 1_000_000 : null;
+}
+
+// Saves one row per AI call for the usage counter. Never fails the AI request itself.
+async function recordUsage(feature: string, model: string, input: number, output: number) {
+  console.info(`[ai] ${feature}: ${input} in, ${output} out (${model})`);
+  const { error } = await db()
+    .from("ai_usage")
+    .insert({ feature, model, input_tokens: input, output_tokens: output, cost_usd: estimateCost(model, input, output) });
+  if (error) console.error("[ai] could not record usage", error.message);
+}
+
 // One structured-output call. Where supported, refusals fall back to another model server-side.
 async function structured<T extends z.ZodType>(
   model: string,
@@ -46,10 +69,7 @@ async function structured<T extends z.ZodType>(
     system,
     messages: [{ role: "user", content: prompt }],
   });
-  // Token use per call shows up in the Vercel logs, so spending is easy to check.
-  console.info(
-    `[ai] ${label}: ${response.usage.input_tokens} in, ${response.usage.output_tokens} out (${response.model})`,
-  );
+  await recordUsage(label, response.model, response.usage.input_tokens, response.usage.output_tokens);
   if (response.stop_reason === "refusal") {
     throw new Error("The AI declined this request. Try rephrasing it.");
   }
