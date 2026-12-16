@@ -10,6 +10,7 @@ import { runDuePosts } from "@/lib/publisher";
 import { planSchedule, writeCaptions, type CaptionResult } from "@/lib/ai";
 import { optionalEnv } from "@/lib/env";
 import {
+  emptyProblem,
   mediaProblem,
   PLATFORMS,
   PUBLIC_ACCOUNT_COLUMNS,
@@ -123,11 +124,12 @@ export async function schedulePost(_prev: string | null, formData: FormData): Pr
 
   const problems = accounts
     .map((a) => {
-      const p = mediaProblem(a.platform, post.media);
+      const caption = String(formData.get(`caption_${a.id}`) ?? "").trim();
+      const p = emptyProblem(caption || post.content, post.media) ?? mediaProblem(a.platform, post.media);
       return p ? `${a.name}: ${p}` : null;
     })
     .filter(Boolean);
-  if (problems.length) return problems.join(" ");
+  if (problems.length) return [...new Set(problems)].join(" ");
 
   const rows = accounts.map((a) => {
     const caption = String(formData.get(`caption_${a.id}`) ?? "").trim();

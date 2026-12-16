@@ -2,10 +2,10 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { aiWrite, schedulePost } from "@/app/actions";
-import { CAPTION_LIMIT, mediaProblem, type Platform, type Post, type PublicAccount } from "@/lib/types";
+import { CAPTION_LIMIT, emptyProblem, mediaProblem, type Platform, type Post, type PublicAccount } from "@/lib/types";
 import { Icon } from "./icons";
 import { DateTimeField, SubmitButton } from "./client";
-import { buttonClass, cx, Label, PlatformChipContent, platformChipClass, PlatformIcon, textareaClass, Toggle } from "./ui";
+import { Alert, buttonClass, cx, Label, PlatformChipContent, platformChipClass, PlatformIcon, textareaClass, Toggle } from "./ui";
 
 export function SchedulePanel({ post, accounts, aiEnabled }: { post: Post; accounts: PublicAccount[]; aiEnabled: boolean }) {
   const [message, action] = useActionState(schedulePost, null);
@@ -56,6 +56,14 @@ export function SchedulePanel({ post, accounts, aiEnabled }: { post: Post; accou
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="post_id" value={post.id} />
+
+      {emptyProblem(post.content, post.media) ? (
+        <Alert tone="warning" title="Nothing to post yet">
+          The saved version of this post has no text and no photo. Write something above, click Save, then schedule it.
+        </Alert>
+      ) : (
+        <p className="text-xs text-muted">Schedules use the last saved version of the post. Click Save first if you changed it.</p>
+      )}
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Accounts</legend>

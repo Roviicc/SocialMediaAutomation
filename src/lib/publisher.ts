@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { getAccessToken } from "./accounts";
 import { publishTo } from "./platforms";
-import { mediaProblem, type Account, type Post, type ScheduledPost } from "./types";
+import { emptyProblem, mediaProblem, type Account, type Post, type ScheduledPost } from "./types";
 
 const MAX_ATTEMPTS = 3;
 const BATCH = 5;
@@ -53,7 +53,8 @@ export async function runDuePosts(onlyId?: string): Promise<RunSummary> {
       const account = job.accounts;
       const post = job.posts;
       if (account.status === "disabled") throw new Error("This account is disabled.");
-      const problem = mediaProblem(account.platform, post.media);
+      const problem =
+        emptyProblem(job.caption ?? post.content, post.media) ?? mediaProblem(account.platform, post.media);
       if (problem) throw new FatalError(problem);
 
       const accessToken = await getAccessToken(account);

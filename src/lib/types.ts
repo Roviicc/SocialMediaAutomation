@@ -83,6 +83,13 @@ export const CAPTION_LIMIT: Record<Platform, number> = {
 };
 
 // What each platform needs to publish
+export const EMPTY_POST_PROBLEM = "This post is empty. Write some text or add a photo, click Save, then schedule it.";
+
+// Every platform refuses a post with no text and no media.
+export function emptyProblem(text: string | null | undefined, media: MediaItem[]): string | null {
+  return !(text ?? "").trim() && media.length === 0 ? EMPTY_POST_PROBLEM : null;
+}
+
 export function mediaProblem(platform: Platform, media: MediaItem[]): string | null {
   const videos = media.filter((m) => m.type === "video").length;
   const images = media.filter((m) => m.type === "image").length;
