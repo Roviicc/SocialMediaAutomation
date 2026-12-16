@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import type { MediaItem } from "@/lib/types";
+import { Icon } from "./icons";
 import { buttonClass, cx } from "./ui";
 
 const supabase = () =>
@@ -61,7 +62,7 @@ export function MediaUploader({ value, onChange }: { value: MediaItem[]; onChang
   }
 
   return (
-    <div>
+    <div className="flex flex-col gap-3">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -74,13 +75,24 @@ export function MediaUploader({ value, onChange }: { value: MediaItem[]; onChang
           upload(e.dataTransfer.files);
         }}
         className={cx(
-          "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center text-sm",
+          "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center lg:py-8",
           dragging ? "border-primary bg-primary-soft" : "border-border-strong bg-surface-muted",
         )}
       >
-        <p className="text-muted">{busy ?? "Drag images or a video here"}</p>
+        <span className="mb-1 flex size-10 items-center justify-center rounded-full bg-surface text-text shadow-sm">
+          <Icon name="upload" size={20} />
+        </span>
+        <p className="text-sm font-semibold" aria-live="polite">
+          {busy ?? (
+            <>
+              <span className="hidden lg:inline">Drag &amp; drop images or videos here</span>
+              <span className="lg:hidden">Add photos or videos</span>
+            </>
+          )}
+        </p>
+        <p className="text-xs text-muted">Images, or one video for TikTok</p>
         <button type="button" disabled={!!busy} onClick={() => input.current?.click()} className={buttonClass("secondary", "sm")}>
-          Choose files
+          Browse files
         </button>
         <input
           ref={input}
@@ -94,38 +106,60 @@ export function MediaUploader({ value, onChange }: { value: MediaItem[]; onChang
           }}
         />
       </div>
-      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       {value.length > 0 && (
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <ul className="flex flex-wrap gap-3">
           {value.map((m, i) => (
-            <div key={m.path} className="group relative overflow-hidden rounded-md border border-border bg-surface-muted">
+            <li
+              key={m.path}
+              className={cx(
+                "group relative size-24 overflow-hidden rounded-md",
+                m.type === "video" ? "bg-info-soft" : "bg-primary-soft",
+              )}
+            >
               {m.type === "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.url} alt="" className="aspect-square w-full object-cover" />
+                <img src={m.url} alt="" className="size-full object-cover" />
               ) : (
-                <video src={m.url} className="aspect-square w-full bg-black object-cover" muted preload="metadata" />
+                <>
+                  <video src={m.url} className="size-full object-cover" muted preload="metadata" />
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-info">
+                    <Icon name="play" size={24} />
+                  </span>
+                </>
               )}
-              <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] text-white">
+              <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-text px-1 text-xs font-medium text-primary-fg">
                 {m.type === "video" ? "Video" : i + 1}
               </span>
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 p-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                <button type="button" onClick={() => move(i, -1)} className="px-1 text-xs text-white" aria-label="Move left">
-                  ←
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((_, j) => j !== i))}
+                className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-text text-primary-fg focus-visible:outline-2 focus-visible:outline-primary"
+                aria-label={`Remove file ${i + 1}`}
+              >
+                <Icon name="x" size={14} />
+              </button>
+              <div className="absolute bottom-1 right-1 flex gap-0.5 opacity-100 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                <button
+                  type="button"
+                  onClick={() => move(i, -1)}
+                  className="flex size-6 items-center justify-center rounded-full bg-surface text-text shadow-sm"
+                  aria-label="Move left"
+                >
+                  <Icon name="chevron-left" size={14} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onChange(value.filter((_, j) => j !== i))}
-                  className="px-1 text-xs text-white"
+                  onClick={() => move(i, 1)}
+                  className="flex size-6 items-center justify-center rounded-full bg-surface text-text shadow-sm"
+                  aria-label="Move right"
                 >
-                  Remove
-                </button>
-                <button type="button" onClick={() => move(i, 1)} className="px-1 text-xs text-white" aria-label="Move right">
-                  →
+                  <Icon name="chevron-right" size={14} />
                 </button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

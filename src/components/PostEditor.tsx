@@ -1,29 +1,109 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { savePost } from "@/app/actions";
-import { CAPTION_LIMIT, type MediaItem, type Post } from "@/lib/types";
+import { CAPTION_LIMIT, type MediaItem, type Platform, type Post } from "@/lib/types";
 import { AiWriter } from "./AiWriter";
 import { MediaUploader } from "./MediaUploader";
-import { SubmitButton } from "./client";
-import { Card, cx, inputClass, Label } from "./ui";
+import { Card, cx, Helper, inputClass, Label, PlatformIcon, POST_FORM_ID, Select, textareaClass } from "./ui";
 
-export function PostEditor({ post, aiEnabled }: { post?: Post; aiEnabled: boolean }) {
+const LIMIT_PLATFORMS: Platform[] = ["instagram", "linkedin", "tiktok"];
+
+// The post form (Post + Media cards), the "Write with AI" column and an optional
+// schedule slot. The AI panel and the schedule panel have their own forms, so they
+// sit next to the post form, never inside it. Submit with a button that has
+// form={POST_FORM_ID} (see the page header).
+export function PostEditor({ post, aiEnabled, schedule }: { post?: Post; aiEnabled: boolean; schedule?: ReactNode }) {
   const [title, setTitle] = useState(post?.title ?? "");
   const [content, setContent] = useState(post?.content ?? "");
   const [media, setMedia] = useState<MediaItem[]>(post?.media ?? []);
 
-  const limits = [
-    { label: "Instagram", max: CAPTION_LIMIT.instagram },
-    { label: "TikTok", max: CAPTION_LIMIT.tiktok },
-    { label: "LinkedIn", max: CAPTION_LIMIT.linkedin },
-  ];
-
   return (
-    <Card>
-      {/* The AI panel has its own form, so it sits outside the post form */}
+    <div className={cx("grid items-start gap-5 lg:gap-6", aiEnabled && "lg:grid-cols-[minmax(0,1fr)_400px]")}>
+      <form id={POST_FORM_ID} action={savePost} className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1 lg:gap-6">
+        {post && <input type="hidden" name="id" value={post.id} />}
+        <input type="hidden" name="media" value={JSON.stringify(media)} />
+
+        <Card title="Post">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+            <div>
+              <Label htmlFor="title">Title</Label>
+              <input
+                id="title"
+                name="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Summer sale announcement"
+                className={inputClass}
+                aria-describedby="title-help"
+              />
+              <p id="title-help" className="mt-1 text-xs text-muted">
+                Only you see this.
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="status">Status</Label>
+              <Select id="status" name="status" defaultValue={post?.status ?? "draft"}>
+                <option value="draft">Draft</option>
+                <option value="ready">Ready</option>
+                <option value="archived">Archived</option>
+              </Select>
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="content">Content</Label>
+            <textarea
+              id="content"
+              name="content"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={8}
+              placeholder="Write your post…"
+              className={textareaClass}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2" aria-live="polite">
+              {LIMIT_PLATFORMS.map((p) => {
+                const max = CAPTION_LIMIT[p];
+                const over = content.length > max;
+                return (
+                  <span
+                    key={p}
+                    className={cx(
+                      "inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2 text-xs font-medium",
+                      over ? "border-danger bg-danger-soft text-danger" : "border-border text-muted",
+                    )}
+                  >
+                    <PlatformIcon platform={p} size={14} />
+                    {content.length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="tags">Tags</Label>
+            <input id="tags" name="tags" defaultValue={post?.tags.join(", ")} placeholder="promo, evergreen" className={inputClass} />
+            <Helper>Separate tags with commas.</Helper>
+          </div>
+        </Card>
+
+        <Card
+          title="Media"
+          action={
+            <span className="text-sm text-muted">
+              {media.length} file{media.length === 1 ? "" : "s"}
+            </span>
+          }
+        >
+          <MediaUploader value={media} onChange={setMedia} />
+          <p className="text-xs text-muted">Instagram needs at least one image or video. TikTok needs exactly one video.</p>
+        </Card>
+      </form>
+
       {aiEnabled && (
-        <div className="mb-5">
+        <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <AiWriter
             initialIdea={content}
             onUse={(r) => {
@@ -33,63 +113,8 @@ export function PostEditor({ post, aiEnabled }: { post?: Post; aiEnabled: boolea
           />
         </div>
       )}
-      <form action={savePost} className="space-y-5">
-        {post && <input type="hidden" name="id" value={post.id} />}
-        <input type="hidden" name="media" value={JSON.stringify(media)} />
 
-        <div>
-          <Label htmlFor="title">Title (only you see this)</Label>
-          <input id="title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Summer sale announcement" className={inputClass} />
-        </div>
-
-        <div>
-          <Label htmlFor="content">Post text</Label>
-          <textarea
-            id="content"
-            name="content"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={8}
-            placeholder="Write your post…"
-            className={inputClass}
-          />
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            <span className="text-muted">{content.length} characters</span>
-            {limits.map((l) => (
-              <span key={l.label} className={cx(content.length > l.max ? "text-danger" : "text-subtle")}>
-                {l.label} {content.length}/{l.max}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <Label>Images / video</Label>
-          <MediaUploader value={media} onChange={setMedia} />
-          <p className="mt-2 text-xs text-subtle">
-            Instagram needs at least one image or video. TikTok needs exactly one video.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="tags">Tags</Label>
-            <input id="tags" name="tags" defaultValue={post?.tags.join(", ")} placeholder="promo, evergreen" className={inputClass} />
-          </div>
-          <div>
-            <Label htmlFor="status">Status</Label>
-            <select id="status" name="status" defaultValue={post?.status ?? "draft"} className={inputClass}>
-              <option value="draft">Draft</option>
-              <option value="ready">Ready</option>
-              <option value="archived">Archived</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <SubmitButton pendingText="Saving…">{post ? "Save changes" : "Save to bank"}</SubmitButton>
-        </div>
-      </form>
-    </Card>
+      {schedule && <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2 lg:gap-6">{schedule}</div>}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { ExternalSubmitButton } from "@/components/client";
 import { PostEditor } from "@/components/PostEditor";
-import { PageHeader } from "@/components/ui";
+import { ButtonIcon, PageHeader, POST_FORM_ID } from "@/components/ui";
 import { aiConfigured } from "@/lib/ai";
 import { requestTime } from "@/lib/queries";
 
@@ -9,12 +10,22 @@ export default async function NewPost() {
   return (
     <>
       <PageHeader
+        stackActions
         title="New post"
+        breadcrumb={
+          <>
+            <Link href="/posts" className="hover:text-text">
+              Post bank
+            </Link>{" "}
+            / <span className="text-text">New post</span>
+          </>
+        }
         description="Save it to your bank, then schedule it to any account."
         action={
-          <Link href="/posts" className="text-sm text-muted">
-            ← Post bank
-          </Link>
+          <ExternalSubmitButton form={POST_FORM_ID} className="flex-1 sm:flex-none">
+            <ButtonIcon name="check" />
+            Save to bank
+          </ExternalSubmitButton>
         }
       />
       <PostEditor aiEnabled={aiConfigured()} />

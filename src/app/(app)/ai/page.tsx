@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PlannerForm } from "./PlannerForm";
-import { Alert, buttonClass, Card, PageHeader } from "@/components/ui";
+import { Alert, buttonClass, PageHeader } from "@/components/ui";
 import { aiConfigured } from "@/lib/ai";
 import { listAccounts } from "@/lib/queries";
 
@@ -15,18 +15,18 @@ export default async function AiPage() {
         description="Tell the AI what you want. It picks posts from your bank, writes captions per platform and schedules them."
       />
       {!aiConfigured() ? (
-        <Alert tone="info">Add ANTHROPIC_API_KEY to your environment variables to use the AI planner.</Alert>
+        <Alert tone="info" title="AI is not set up">
+          Add ANTHROPIC_API_KEY to your environment variables to use the AI planner.
+        </Alert>
       ) : accounts.length === 0 ? (
-        <Alert tone="info">
-          Connect an account first.{" "}
+        <Alert tone="info" title="Connect an account first">
+          The planner needs at least one active account.{" "}
           <Link href="/accounts" className={buttonClass("ghost", "sm")}>
             Accounts →
           </Link>
         </Alert>
       ) : (
-        <Card>
-          <PlannerForm accounts={accounts} />
-        </Card>
+        <PlannerForm accounts={accounts} />
       )}
     </>
   );

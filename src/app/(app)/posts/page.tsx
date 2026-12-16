@@ -1,6 +1,14 @@
 import Link from "next/link";
-import { buttonClass, Card, EmptyState, inputClass, PageHeader, StatusBadge } from "@/components/ui";
+import { PostCard } from "@/components/PostCard";
+import { ButtonIcon, buttonClass, EmptyState, IconInput, PageHeader, pillClass, Select } from "@/components/ui";
 import { listPosts, scheduleCounts } from "@/lib/queries";
+
+const STATUS_PILLS = [
+  { value: "", label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "ready", label: "Ready" },
+  { value: "archived", label: "Archived" },
+];
 
 export default async function PostBank({ searchParams }: PageProps<"/posts">) {
   const sp = await searchParams;
@@ -10,81 +18,81 @@ export default async function PostBank({ searchParams }: PageProps<"/posts">) {
   const posts = await listPosts({ q, status, tag });
   const counts = await scheduleCounts(posts.map((p) => p.id));
 
+  const hrefFor = (next: Record<string, string>) => {
+    const params = new URLSearchParams(Object.entries({ q, status, tag, ...next }).filter(([, v]) => v));
+    const s = params.toString();
+    return s ? `/posts?${s}` : "/posts";
+  };
+
   return (
     <>
       <PageHeader
         title="Post bank"
-        description="All your posts, ready to schedule whenever you want."
+        description={
+          <>
+            {posts.length} post{posts.length === 1 ? "" : "s"}
+            <span className="hidden sm:inline"> · reusable content you can schedule again and again</span>
+          </>
+        }
         action={
           <Link href="/posts/new" className={buttonClass()}>
+            <ButtonIcon name="plus" />
             New post
           </Link>
         }
       />
 
-      <form className="mb-5 flex flex-col gap-2 sm:flex-row">
-        <input name="q" defaultValue={q} placeholder="Search title or text…" className={inputClass} />
-        <select name="status" defaultValue={status} className={inputClass + " sm:w-40"}>
-          <option value="">All (not archived)</option>
-          <option value="draft">Draft</option>
-          <option value="ready">Ready</option>
-          <option value="archived">Archived</option>
-        </select>
-        {tag && <input type="hidden" name="tag" value={tag} />}
-        <button className={buttonClass("secondary")}>Filter</button>
-      </form>
-      {tag && (
-        <p className="mb-4 text-sm text-muted">
-          Tag: <span className="font-medium text-text">#{tag}</span>{" "}
-          <Link href="/posts" className="text-primary">
-            clear
-          </Link>
-        </p>
-      )}
+      <div className="flex flex-col gap-4">
+        <form role="search" className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <IconInput icon="search" name="q" defaultValue={q} placeholder="Search title or text…" aria-label="Search posts" />
+          </div>
+          <div className="flex gap-3">
+            <Select name="status" defaultValue={status} aria-label="Status" className="flex-1 sm:w-44 sm:flex-none">
+              <option value="">All (not archived)</option>
+              <option value="draft">Draft</option>
+              <option value="ready">Ready</option>
+              <option value="archived">Archived</option>
+            </Select>
+            {tag && <input type="hidden" name="tag" value={tag} />}
+            <button className={buttonClass("secondary")}>
+              <ButtonIcon name="filter" />
+              Filter
+            </button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {STATUS_PILLS.map((p) => (
+            <Link key={p.label} href={hrefFor({ status: p.value })} className={pillClass(status === p.value)} aria-current={status === p.value ? "page" : undefined}>
+              {p.label}
+            </Link>
+          ))}
+          {tag && (
+            <Link href={hrefFor({ tag: "" })} className={pillClass(true)} aria-label={`Clear tag ${tag}`}>
+              #{tag}
+              <span className="ml-1 inline-flex">×</span>
+            </Link>
+          )}
+        </div>
+      </div>
 
       {posts.length === 0 ? (
         <EmptyState
           title={q || status || tag ? "No posts match" : "Your post bank is empty"}
           description="Write a post once, then schedule it to any of your accounts. The AI can help you write it."
           action={
-            <Link href="/posts/new" className={buttonClass()}>
+            <Link href="/posts/new" className={buttonClass("primary", "sm")}>
+              <ButtonIcon name="plus" size="sm" />
               Write your first post
             </Link>
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {posts.map((post) => {
-            const thumb = post.media[0];
-            return (
-              <Link key={post.id} href={`/posts/${post.id}`} className="group">
-                <Card className="flex h-full flex-col gap-3 transition-colors group-hover:border-border-strong">
-                  {thumb && (
-                    <div className="-mx-4 -mt-4 overflow-hidden rounded-t-lg sm:-mx-5 sm:-mt-5">
-                      {thumb.type === "image" ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={thumb.url} alt="" className="h-40 w-full object-cover" />
-                      ) : (
-                        <video src={thumb.url} className="h-40 w-full bg-black object-cover" muted preload="metadata" />
-                      )}
-                    </div>
-                  )}
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-medium group-hover:text-primary">{post.title || "Untitled post"}</p>
-                    <StatusBadge status={post.status} />
-                  </div>
-                  <p className="line-clamp-3 flex-1 text-sm text-muted">{post.content || "No text yet."}</p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
-                    {post.tags.map((t) => (
-                      <span key={t}>#{t}</span>
-                    ))}
-                    {post.media.length > 1 && <span>{post.media.length} files</span>}
-                    <span className="ml-auto">{counts[post.id] ? `Scheduled ×${counts[post.id]}` : "Not scheduled"}</span>
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
+        <div className="grid gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post} scheduled={counts[post.id] ?? 0} />
+          ))}
         </div>
       )}
     </>

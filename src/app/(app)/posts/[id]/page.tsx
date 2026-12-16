@@ -4,8 +4,8 @@ import { deletePost, duplicatePost } from "@/app/actions";
 import { PostEditor } from "@/components/PostEditor";
 import { SchedulePanel } from "@/components/SchedulePanel";
 import { ScheduleList } from "@/components/ScheduleList";
-import { ConfirmButton, SubmitButton } from "@/components/client";
-import { Alert, Card, PageHeader } from "@/components/ui";
+import { ConfirmButton, ExternalSubmitButton, LocalTime, SubmitButton } from "@/components/client";
+import { Alert, ButtonIcon, buttonClass, Card, PageHeader, POST_FORM_ID } from "@/components/ui";
 import { aiConfigured } from "@/lib/ai";
 import { getPost, listAccounts, schedulesForPost } from "@/lib/queries";
 
@@ -18,48 +18,72 @@ export default async function EditPost({ params, searchParams }: PageProps<"/pos
   if (!post) notFound();
   const [accounts, schedules] = await Promise.all([listAccounts(), schedulesForPost(id)]);
   const ai = aiConfigured();
+  const name = post.title || "Untitled post";
 
   return (
     <>
       <PageHeader
-        title={post.title || "Untitled post"}
+        stackActions
+        title="Edit post"
+        breadcrumb={
+          <>
+            <Link href="/posts" className="hover:text-text">
+              Post bank
+            </Link>{" "}
+            / <span className="text-text">{name}</span>
+          </>
+        }
+        mobileTitle={name}
+        description={
+          <>
+            Last saved <LocalTime iso={post.updated_at} /> · used in {schedules.length} schedule{schedules.length === 1 ? "" : "s"}
+          </>
+        }
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/posts" className="mr-2 text-sm text-muted">
-              ← Post bank
-            </Link>
-            <form action={duplicatePost}>
+          <>
+            <form action={deletePost}>
               <input type="hidden" name="id" value={post.id} />
-              <SubmitButton variant="secondary" size="sm">
+              <ConfirmButton message="Delete this post and all its schedules?" variant="danger-ghost" size="md">
+                <ButtonIcon name="trash" />
+                Delete
+              </ConfirmButton>
+            </form>
+            <form action={duplicatePost} className="flex-1 sm:flex-none">
+              <input type="hidden" name="id" value={post.id} />
+              <SubmitButton variant="secondary" className="w-full">
                 Duplicate
               </SubmitButton>
             </form>
-            <form action={deletePost}>
-              <input type="hidden" name="id" value={post.id} />
-              <ConfirmButton message="Delete this post and all its schedules?">Delete</ConfirmButton>
-            </form>
-          </div>
+            <ExternalSubmitButton form={POST_FORM_ID} className="flex-1 sm:flex-none">
+              <ButtonIcon name="check" />
+              Save post
+            </ExternalSubmitButton>
+          </>
         }
       />
-      {saved && (
-        <div className="mb-4">
-          <Alert tone="success">Saved.</Alert>
-        </div>
-      )}
+      {saved && <Alert tone="success">Saved.</Alert>}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <PostEditor key={post.updated_at} post={post} aiEnabled={ai} />
-        <div className="space-y-6">
-          <Card>
-            <h2 className="mb-4 font-semibold">Schedule</h2>
+      <PostEditor
+        key={post.updated_at}
+        post={post}
+        aiEnabled={ai}
+        schedule={
+          <Card title="Schedule">
             <SchedulePanel post={post} accounts={accounts} aiEnabled={ai} />
           </Card>
-          <Card>
-            <h2 className="mb-4 font-semibold">This post&apos;s schedule</h2>
-            <ScheduleList rows={schedules} empty={<p className="text-sm text-muted">Not scheduled yet.</p>} />
-          </Card>
-        </div>
-      </div>
+        }
+      />
+
+      <Card
+        title="Schedules for this post"
+        action={
+          <Link href="/schedule" className={buttonClass("ghost", "sm")}>
+            Open in Schedule
+          </Link>
+        }
+      >
+        <ScheduleList rows={schedules} empty={<p className="text-sm text-muted">Not scheduled yet.</p>} />
+      </Card>
     </>
   );
 }

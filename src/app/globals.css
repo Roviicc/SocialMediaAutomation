@@ -37,6 +37,28 @@
   --color-instagram: #e1306c;
   --color-linkedin: #0a66c2;
   --color-tiktok: #111111;
+
+  /* radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* space (Tailwind spacing scale: space/4 = p-4 = 16px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* layout */
+  --sidebar-width: 248px;
+  --topbar-height: 56px;
+  --content-max: 1120px;
 }
 
 @theme inline {
@@ -65,10 +87,11 @@
   --color-linkedin: var(--color-linkedin);
   --color-tiktok: var(--color-tiktok);
 
-  /* radius: sm 6, md 10, lg 14, full */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* radius: sm 6, md 10, lg 14, full 999 */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-full: var(--radius-full);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -77,4 +100,9 @@
 body {
   background: var(--color-bg);
   color: var(--color-text);
+}
+
+/* Native <details> menus: hide the default marker */
+summary::-webkit-details-marker {
+  display: none;
 }

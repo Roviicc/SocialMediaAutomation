@@ -1,11 +1,14 @@
 import { Nav } from "@/components/Nav";
+import { countSchedules } from "@/lib/queries";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  // Sidebar badge; never let it break the page
+  const pending = await countSchedules(["pending_approval"]).catch(() => 0);
   return (
     <div className="min-h-screen">
-      <Nav />
-      <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-12 lg:pl-[17rem] lg:pr-8 lg:pt-10 xl:max-w-none xl:pr-12">
-        <div className="mx-auto max-w-5xl">{children}</div>
+      <Nav pendingCount={pending} />
+      <main className="px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-5 md:px-6 lg:ml-[var(--sidebar-width)] lg:px-10 lg:pb-12 lg:pt-8">
+        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5 lg:max-w-[var(--content-max)] lg:gap-8">{children}</div>
       </main>
     </div>
   );
