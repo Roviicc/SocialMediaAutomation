@@ -3,8 +3,8 @@ import { ScheduleList } from "@/components/ScheduleList";
 import { DayStrip, WeekCalendar, type CalendarDay } from "@/components/WeekCalendar";
 import { Icon } from "@/components/icons";
 import { ButtonIcon, buttonClass, Card, EmptyState, iconButtonClass, PageHeader, segmentClass } from "@/components/ui";
-import { optionalEnv } from "@/lib/env";
 import { requestTime, schedulesBetween, type ScheduleRow } from "@/lib/queries";
+import { appTimeZone } from "@/lib/appTime";
 
 export const maxDuration = 300;
 
@@ -28,7 +28,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
   const now = await requestTime();
 
   // Week shown in the calendar, in the owner's timezone
-  const tz = optionalEnv("APP_TIMEZONE", "UTC");
+  const tz = appTimeZone();
   const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
   const todayKey = dayKey.format(now);
   const weekParam = typeof w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(w) && !Number.isNaN(keyToUtc(w)) ? w : todayKey;

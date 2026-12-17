@@ -55,6 +55,9 @@
   --space-10: 40px;
   --space-12: 48px;
 
+  /* stroke: hairline borders on cards, fields, chips and dividers */
+  --stroke-default: 0.6px;
+
   /* layout */
   --sidebar-width: 248px;
   --topbar-height: 56px;
@@ -92,6 +95,9 @@
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-full: var(--radius-full);
+
+  /* `border`, `border-t`, `divide-y`… without a number use this width */
+  --default-border-width: var(--stroke-default);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

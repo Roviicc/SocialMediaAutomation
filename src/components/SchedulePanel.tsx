@@ -1,14 +1,52 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import { aiWrite, schedulePost } from "@/app/actions";
 import { CAPTION_LIMIT, emptyProblem, mediaProblem, type Platform, type Post, type PublicAccount } from "@/lib/types";
+import { COMMON_TIME_ZONES, dayKeyIn, formatDayKey, offsetLabel, zonedToIso } from "@/lib/tz";
 import { Icon } from "./icons";
-import { DateTimeField, SubmitButton } from "./client";
-import { Alert, buttonClass, cx, Label, PlatformChipContent, platformChipClass, PlatformIcon, textareaClass, Toggle } from "./ui";
+import { DatePicker } from "./DatePicker";
+import { nextWholeHour, SubmitButton, useMounted, useTimeZone } from "./client";
+import { Alert, buttonClass, cx, Helper, IconInput, Label, PlatformChipContent, platformChipClass, PlatformIcon, Select, textareaClass, Toggle } from "./ui";
 
-export function SchedulePanel({ post, accounts, aiEnabled }: { post: Post; accounts: PublicAccount[]; aiEnabled: boolean }) {
+const zoneLabel = (tz: string) => `${tz.replace(/_/g, " ")} (${offsetLabel(tz)})`;
+
+export function SchedulePanel({
+  post,
+  accounts,
+  aiEnabled,
+  busy = [],
+}: {
+  post: Post;
+  accounts: PublicAccount[];
+  aiEnabled: boolean;
+  // run_at of posts already scheduled (dots in the calendar)
+  busy?: string[];
+}) {
   const [message, action] = useActionState(schedulePost, null);
+  const mounted = useMounted();
+  const appTz = useTimeZone();
+  const [tz, setTz] = useState(appTz);
+  // undefined = not touched yet (defaults to the next whole hour once in the browser)
+  const [dateEdit, setDateEdit] = useState<string | null | undefined>(undefined);
+  const [timeEdit, setTimeEdit] = useState<string | undefined>(undefined);
+  const defaults = mounted ? nextWholeHour(tz) : null;
+  const date = dateEdit === undefined ? (defaults?.date ?? null) : dateEdit;
+  const time = timeEdit ?? defaults?.time ?? "";
+  const today = mounted ? dayKeyIn(new Date(), tz) : "";
+  const iso = date && time ? (zonedToIso(date, time, tz) ?? "") : "";
+  const inPast = !!iso && new Date(iso).getTime() <= new Date().getTime();
+  const timeProblem = !mounted
+    ? null
+    : !date
+      ? "Pick a date."
+      : date < today
+        ? `This date has passed in ${tz.replace(/_/g, " ")}. Pick today or later.`
+        : inPast
+          ? `This time has passed in ${tz.replace(/_/g, " ")}. Pick a later time.`
+          : null;
+  const marked = useMemo(() => new Set(busy.map((b) => dayKeyIn(b, tz))), [busy, tz]);
+  const zones = useMemo(() => [...new Set([appTz, ...COMMON_TIME_ZONES])], [appTz]);
   const [selected, setSelected] = useState<string[]>([]);
   const [captions, setCaptions] = useState<Record<string, string>>({});
   // Accounts with their own caption; the others use the post text (submitted empty → no override)
@@ -94,9 +132,51 @@ export function SchedulePanel({ post, accounts, aiEnabled }: { post: Post; accou
         )}
       </fieldset>
 
-      <div className="sm:max-w-xs">
-        <Label htmlFor="schedule-run-at">Date and time (your local time)</Label>
-        <DateTimeField name="run_at" id="schedule-run-at" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="min-w-0">
+          <Label htmlFor="schedule-date">Date</Label>
+          <DatePicker
+            id="schedule-date"
+            value={date}
+            onChange={setDateEdit}
+            today={today}
+            min={today}
+            marked={marked}
+            invalid={mounted && (!date || date < today)}
+            describedBy={timeProblem ? "schedule-time-problem" : undefined}
+            timeZoneLabel={zoneLabel(tz)}
+          />
+        </div>
+        <div className="min-w-0">
+          <Label htmlFor="schedule-time">Time</Label>
+          <IconInput
+            icon="clock"
+            id="schedule-time"
+            type="time"
+            value={time}
+            onChange={(e) => setTimeEdit(e.target.value)}
+            aria-invalid={inPast || undefined}
+            // Hide the browser's own clock icon but keep it clickable over the whole field
+            className="[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+            required
+          />
+        </div>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
+          <Label htmlFor="schedule-tz">Time zone</Label>
+          <Select id="schedule-tz" value={tz} onChange={(e) => setTz(e.target.value)}>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {zoneLabel(z)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <input type="hidden" name="run_at" value={timeProblem ? "" : iso} />
+        {timeProblem && (
+          <div className="col-span-2 -mt-1 sm:col-span-3" id="schedule-time-problem" role="alert">
+            <Helper tone="danger">{timeProblem}</Helper>
+          </div>
+        )}
       </div>
 
       {chosen.length > 0 && (
@@ -162,11 +242,13 @@ export function SchedulePanel({ post, accounts, aiEnabled }: { post: Post; accou
       {message && <p className="text-sm text-muted" role="status">{message}</p>}
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
         <p className="text-center text-sm text-muted sm:text-right">
-          {selected.length ? `${selected.length} account${selected.length === 1 ? "" : "s"} selected` : "Pick at least one account"}
+          {selected.length
+            ? `${selected.length} account${selected.length === 1 ? "" : "s"}${date && time && !timeProblem ? ` · ${formatDayKey(date, "short")} at ${time}` : ""}`
+            : "Pick at least one account"}
         </p>
-        <SubmitButton disabled={!selected.length} pendingText="Scheduling…">
+        <SubmitButton disabled={!selected.length || !!timeProblem} pendingText="Scheduling…">
           <Icon name="calendar" />
-          {selected.length > 1 ? `Schedule ${selected.length} posts` : "Schedule"}
+          {selected.length ? `Schedule ${selected.length} post${selected.length === 1 ? "" : "s"}` : "Schedule"}
         </SubmitButton>
       </div>
     </form>

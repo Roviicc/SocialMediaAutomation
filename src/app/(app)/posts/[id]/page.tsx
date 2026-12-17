@@ -7,7 +7,7 @@ import { ScheduleList } from "@/components/ScheduleList";
 import { ConfirmButton, ExternalSubmitButton, LocalTime, SubmitButton } from "@/components/client";
 import { Alert, ButtonIcon, buttonClass, Card, PageHeader, POST_FORM_ID } from "@/components/ui";
 import { aiConfigured } from "@/lib/ai";
-import { getPost, listAccounts, schedulesForPost } from "@/lib/queries";
+import { getPost, listAccounts, requestTime, schedulesBetween, schedulesForPost } from "@/lib/queries";
 
 export const maxDuration = 300;
 
@@ -16,7 +16,17 @@ export default async function EditPost({ params, searchParams }: PageProps<"/pos
   const { saved } = await searchParams;
   const post = await getPost(id);
   if (!post) notFound();
-  const [accounts, schedules] = await Promise.all([listAccounts(), schedulesForPost(id)]);
+  const now = await requestTime();
+  const [accounts, schedules, upcoming] = await Promise.all([
+    listAccounts(),
+    schedulesForPost(id),
+    // Days that already have posts (dots in the date picker)
+    schedulesBetween(new Date(now - 86400000).toISOString(), new Date(now + 400 * 86400000).toISOString(), [
+      "queued",
+      "pending_approval",
+      "publishing",
+    ]).catch(() => []),
+  ]);
   const ai = aiConfigured();
   const name = post.title || "Untitled post";
 
@@ -67,9 +77,10 @@ export default async function EditPost({ params, searchParams }: PageProps<"/pos
         key={post.updated_at}
         post={post}
         aiEnabled={ai}
+        accounts={accounts.filter((a) => a.status === "active")}
         schedule={
           <Card title="Schedule">
-            <SchedulePanel post={post} accounts={accounts} aiEnabled={ai} />
+            <SchedulePanel post={post} accounts={accounts} aiEnabled={ai} busy={upcoming.map((r) => r.run_at)} />
           </Card>
         }
       />

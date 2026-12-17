@@ -8,7 +8,6 @@ import { db } from "@/lib/db";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { runDuePosts } from "@/lib/publisher";
 import { planSchedule, writeCaptions, type CaptionResult } from "@/lib/ai";
-import { optionalEnv } from "@/lib/env";
 import {
   emptyProblem,
   mediaProblem,
@@ -19,6 +18,7 @@ import {
   type Post,
   type PublicAccount,
 } from "@/lib/types";
+import { appTimeZone } from "@/lib/appTime";
 
 // Every action except login checks the session itself (server actions can be called directly).
 async function requireOwner() {
@@ -116,6 +116,7 @@ export async function schedulePost(_prev: string | null, formData: FormData): Pr
   const accountIds = formData.getAll("account_id").map(String);
   if (!accountIds.length) return "Pick at least one account.";
   if (!runAt || isNaN(Date.parse(runAt))) return "Pick a date and time.";
+  if (Date.parse(runAt) < Date.now() - 60_000) return "That time has already passed. Pick a later time.";
 
   const post = check(await db().from("posts").select("*").eq("id", postId).single()) as Post;
   const accounts = check(
@@ -257,7 +258,7 @@ export async function aiPlan(_prev: AiPlanState, formData: FormData): Promise<Ai
   const instructions = String(formData.get("instructions") ?? "").trim();
   const days = Math.min(Math.max(Number(formData.get("days") ?? 7) || 7, 1), 31);
   const autoApprove = formData.get("auto_approve") === "on";
-  const timezone = optionalEnv("APP_TIMEZONE", "UTC");
+  const timezone = appTimeZone();
 
   const accounts = (check(
     await db().from("accounts").select(PUBLIC_ACCOUNT_COLUMNS).eq("status", "active"),

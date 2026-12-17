@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
+import { addDays, DEFAULT_TIME_ZONE, dayKeyIn, keyToUtcMs, wallTimeIn, zonedToIso } from "@/lib/tz";
 import { buttonClass, cx, inputClass, type ButtonSize, type ButtonVariant } from "./ui";
 
 export function SubmitButton({
@@ -26,13 +27,24 @@ export function SubmitButton({
   );
 }
 
-// true only in the browser after hydration (avoids server/browser timezone mismatches)
+// true only in the browser after hydration (avoids server/browser clock mismatches)
 const noop = () => () => {};
-function useMounted() {
+export function useMounted() {
   return useSyncExternalStore(noop, () => true, () => false);
 }
 
-// Shows a time in the browser's own timezone
+// The owner's time zone (APP_TIMEZONE). Every date and time in the app is shown in it.
+const TimeZoneContext = createContext(DEFAULT_TIME_ZONE);
+
+export function TimeZoneProvider({ timeZone, children }: { timeZone: string; children: React.ReactNode }) {
+  return <TimeZoneContext.Provider value={timeZone}>{children}</TimeZoneContext.Provider>;
+}
+
+export function useTimeZone() {
+  return useContext(TimeZoneContext);
+}
+
+// Shows a time in the app's time zone
 export function LocalTime({
   iso,
   mode = "datetime",
@@ -42,13 +54,13 @@ export function LocalTime({
   mode?: "datetime" | "time" | "date" | "relative";
 }) {
   const mounted = useMounted();
+  const timeZone = useTimeZone();
   let text = "\u00a0";
   if (mounted && iso) {
     const d = new Date(iso);
-    const time: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+    const time: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit", timeZone };
     if (mode === "relative") {
-      const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-      const diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+      const diff = Math.round((keyToUtcMs(dayKeyIn(d, timeZone)) - keyToUtcMs(dayKeyIn(new Date(), timeZone))) / 86400000);
       const day = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : null;
       text = day
         ? `${day} ${d.toLocaleTimeString(undefined, time)}`
@@ -58,7 +70,7 @@ export function LocalTime({
         mode === "time"
           ? time
           : mode === "date"
-            ? { weekday: "short", month: "short", day: "numeric" }
+            ? { weekday: "short", month: "short", day: "numeric", timeZone }
             : { weekday: "short", month: "short", day: "numeric", ...time };
       text = d.toLocaleString(undefined, opts);
     }
@@ -66,19 +78,16 @@ export function LocalTime({
   return <time dateTime={iso ?? undefined}>{text}</time>;
 }
 
-function toLocalInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// Default schedule time: the next whole hour, in the app's time zone
+export function nextWholeHour(timeZone: string): { date: string; time: string } {
+  const now = wallTimeIn(Date.now(), timeZone);
+  const hour = Number(now.time.slice(0, 2)) + 1;
+  return hour >= 24
+    ? { date: addDays(now.date, 1), time: "00:00" }
+    : { date: now.date, time: `${String(hour).padStart(2, "0")}:00` };
 }
 
-function defaultLocal(defaultIso?: string) {
-  if (defaultIso) return toLocalInput(new Date(defaultIso));
-  const d = new Date(Date.now() + 60 * 60 * 1000);
-  d.setMinutes(0, 0, 0);
-  return toLocalInput(d);
-}
-
-// datetime-local input in the browser's timezone; submits an ISO string in a hidden field
+// Compact date-time input (reschedule rows) in the app's time zone; submits an ISO string
 export function DateTimeField({
   name,
   defaultIso,
@@ -93,9 +102,15 @@ export function DateTimeField({
   "aria-label"?: string;
 }) {
   const mounted = useMounted();
+  const timeZone = useTimeZone();
   const [edited, setEdited] = useState<string | null>(null);
-  const local = edited ?? (mounted ? defaultLocal(defaultIso) : "");
-  const iso = local ? new Date(local).toISOString() : "";
+  let local = edited ?? "";
+  if (edited === null && mounted) {
+    const w = defaultIso ? wallTimeIn(defaultIso, timeZone) : nextWholeHour(timeZone);
+    local = `${w.date}T${w.time}`;
+  }
+  const [date, time] = local.split("T");
+  const iso = date && time ? (zonedToIso(date, time.slice(0, 5), timeZone) ?? "") : "";
   return (
     <>
       <input

@@ -3,8 +3,8 @@ import { approveAll, rejectAll } from "@/app/actions";
 import { ApprovalList, ScheduleList } from "@/components/ScheduleList";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { ButtonIcon, buttonClass, Card, EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { optionalEnv } from "@/lib/env";
 import { countSchedules, listAccounts, requestTime, schedulesByStatus } from "@/lib/queries";
+import { appTimeZone } from "@/lib/appTime";
 
 export const maxDuration = 300; // "Publish now" can wait for video processing
 
@@ -22,7 +22,7 @@ export default async function Dashboard() {
     listAccounts(),
   ]);
 
-  const tz = optionalEnv("APP_TIMEZONE", "UTC");
+  const tz = appTimeZone();
   const today = new Date(now);
   const longDate = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(today);
   const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "short" }).format(today);

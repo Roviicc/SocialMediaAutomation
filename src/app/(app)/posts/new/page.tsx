@@ -3,10 +3,11 @@ import { ExternalSubmitButton } from "@/components/client";
 import { PostEditor } from "@/components/PostEditor";
 import { ButtonIcon, PageHeader, POST_FORM_ID } from "@/components/ui";
 import { aiConfigured } from "@/lib/ai";
-import { requestTime } from "@/lib/queries";
+import { listAccounts, requestTime } from "@/lib/queries";
 
 export default async function NewPost() {
   await requestTime(); // render per request so the AI switch reflects current settings
+  const accounts = (await listAccounts()).filter((a) => a.status === "active");
   return (
     <>
       <PageHeader
@@ -28,7 +29,7 @@ export default async function NewPost() {
           </ExternalSubmitButton>
         }
       />
-      <PostEditor aiEnabled={aiConfigured()} />
+      <PostEditor aiEnabled={aiConfigured()} accounts={accounts} />
     </>
   );
 }
