@@ -118,7 +118,27 @@ export async function schedulePost(_prev: string | null, formData: FormData): Pr
   if (!runAt || isNaN(Date.parse(runAt))) return "Pick a date and time.";
   if (Date.parse(runAt) < Date.now() - 60_000) return "That time has already passed. Pick a later time.";
 
-  const post = check(await db().from("posts").select("*").eq("id", postId).single()) as Post;
+  const saved = check(await db().from("posts").select("*").eq("id", postId).single()) as Post;
+  // The editor sends what's on screen, so unsaved changes are scheduled (and saved) too
+  const hasDraft = formData.has("draft_content");
+  let draftMedia = saved.media;
+  if (hasDraft) {
+    try {
+      const parsed = JSON.parse(String(formData.get("draft_media") ?? "[]"));
+      if (Array.isArray(parsed)) draftMedia = parsed as MediaItem[];
+    } catch {
+      return "Couldn't read the post's media. Reload the page and try again.";
+    }
+  }
+  const post: Post = hasDraft
+    ? {
+        ...saved,
+        title: String(formData.get("draft_title") ?? saved.title).trim(),
+        content: String(formData.get("draft_content") ?? ""),
+        media: draftMedia,
+      }
+    : saved;
+
   const accounts = check(
     await db().from("accounts").select(PUBLIC_ACCOUNT_COLUMNS).in("id", accountIds),
   ) as unknown as PublicAccount[];
@@ -132,6 +152,11 @@ export async function schedulePost(_prev: string | null, formData: FormData): Pr
     .filter(Boolean);
   if (problems.length) return [...new Set(problems)].join(" ");
 
+  const changed =
+    post.title !== saved.title || post.content !== saved.content || JSON.stringify(post.media) !== JSON.stringify(saved.media);
+  const patch = { ...(changed ? { title: post.title, content: post.content, media: post.media } : {}), ...(post.status === "draft" ? { status: "ready" } : {}) };
+  if (Object.keys(patch).length) check(await db().from("posts").update(patch).eq("id", postId));
+
   const rows = accounts.map((a) => {
     const caption = String(formData.get(`caption_${a.id}`) ?? "").trim();
     return {
@@ -144,10 +169,10 @@ export async function schedulePost(_prev: string | null, formData: FormData): Pr
     };
   });
   check(await db().from("scheduled_posts").insert(rows));
-  if (post.status === "draft") check(await db().from("posts").update({ status: "ready" }).eq("id", postId));
-  revalidatePath(`/posts/${postId}`);
+  revalidatePath("/posts");
   revalidatePath("/schedule");
-  return `Scheduled on ${rows.length} account${rows.length > 1 ? "s" : ""}.`;
+  revalidatePath("/", "layout");
+  redirect(`/posts/${postId}?scheduled=${rows.length}&at=${encodeURIComponent(rows[0].run_at)}`);
 }
 
 async function setScheduleStatus(id: string, patch: Record<string, unknown>) {

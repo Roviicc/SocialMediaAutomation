@@ -6,13 +6,14 @@ import { CAPTION_LIMIT, emptyProblem, mediaProblem, type Platform, type Post, ty
 import { COMMON_TIME_ZONES, dayKeyIn, formatDayKey, offsetLabel, zonedToIso } from "@/lib/tz";
 import { Icon } from "./icons";
 import { DatePicker } from "./DatePicker";
+import { useEditorDraft } from "./PostEditor";
 import { nextWholeHour, SubmitButton, useMounted, useTimeZone } from "./client";
 import { Alert, buttonClass, cx, Helper, IconInput, Label, PlatformChipContent, platformChipClass, PlatformIcon, Select, textareaClass, Toggle } from "./ui";
 
 const zoneLabel = (tz: string) => `${tz.replace(/_/g, " ")} (${offsetLabel(tz)})`;
 
 export function SchedulePanel({
-  post,
+  post: saved,
   accounts,
   aiEnabled,
   busy = [],
@@ -24,6 +25,9 @@ export function SchedulePanel({
   busy?: string[];
 }) {
   const [message, action] = useActionState(schedulePost, null);
+  // Schedule what's on screen: unsaved edits are saved when you schedule
+  const draft = useEditorDraft();
+  const post = draft ? { ...saved, ...draft } : saved;
   const mounted = useMounted();
   const appTz = useTimeZone();
   const [tz, setTz] = useState(appTz);
@@ -94,13 +98,20 @@ export function SchedulePanel({
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="post_id" value={post.id} />
+      {draft && (
+        <>
+          <input type="hidden" name="draft_title" value={draft.title} />
+          <input type="hidden" name="draft_content" value={draft.content} />
+          <input type="hidden" name="draft_media" value={JSON.stringify(draft.media)} />
+        </>
+      )}
 
       {emptyProblem(post.content, post.media) ? (
         <Alert tone="warning" title="Nothing to post yet">
-          The saved version of this post has no text and no photo. Write something above, click Save, then schedule it.
+          This post has no text and no photo. Write something above, then schedule it.
         </Alert>
       ) : (
-        <p className="text-xs text-muted">Schedules use the last saved version of the post. Click Save first if you changed it.</p>
+        draft && <p className="text-xs text-muted">Scheduling also saves your latest changes to this post.</p>
       )}
 
       <fieldset>
@@ -239,7 +250,13 @@ export function SchedulePanel({
         </div>
       )}
 
-      {message && <p className="text-sm text-muted" role="status">{message}</p>}
+      {message && (
+        <div role="alert">
+          <Alert tone="error" title="Couldn't schedule">
+            {message}
+          </Alert>
+        </div>
+      )}
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
         <p className="text-center text-sm text-muted sm:text-right">
           {selected.length

@@ -13,7 +13,7 @@ export const maxDuration = 300;
 
 export default async function EditPost({ params, searchParams }: PageProps<"/posts/[id]">) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, scheduled, at } = await searchParams;
   const post = await getPost(id);
   if (!post) notFound();
   const now = await requestTime();
@@ -72,6 +72,11 @@ export default async function EditPost({ params, searchParams }: PageProps<"/pos
         }
       />
       {saved && <Alert tone="success">Saved.</Alert>}
+      {scheduled && typeof at === "string" && (
+        <Alert tone="success" title="Scheduled">
+          Going out on {scheduled} account{scheduled === "1" ? "" : "s"} on <LocalTime iso={at} />. Your changes were saved too.
+        </Alert>
+      )}
 
       <PostEditor
         key={post.updated_at}
