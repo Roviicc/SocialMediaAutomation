@@ -13,8 +13,11 @@ const TONES = ["Friendly", "Bold", "Professional", "Playful", "Informative"];
 export function AiWriter({
   initialIdea,
   onUse,
+  connected = [],
 }: {
   initialIdea: string;
+  // Platforms with a connected account: ticked by default (all four when none)
+  connected?: Platform[];
   onUse: (r: { title?: string; content: string; platform?: Platform }) => void;
 }) {
   const [state, action] = useActionState<AiWriteState, FormData>(aiWrite, null);
@@ -37,7 +40,13 @@ export function AiWriter({
           <legend className="mb-2 text-sm font-medium">Platforms</legend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {PLATFORMS.map((p) => (
-              <Checkbox key={p} name="platform" value={p} defaultChecked label={PLATFORM_LABEL[p].replace(" Page", "")} />
+              <Checkbox
+                key={p}
+                name="platform"
+                value={p}
+                defaultChecked={!connected.length || connected.includes(p)}
+                label={PLATFORM_LABEL[p].replace(" Page", "")}
+              />
             ))}
           </div>
         </fieldset>
