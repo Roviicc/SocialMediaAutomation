@@ -299,6 +299,7 @@ export function PostEditor({
           {aiEnabled && (
             <div className={cx(sideTab !== "ai" && "lg:hidden")}>
               <AiWriter
+                connected={connected}
                 initialIdea={content}
                 onUse={(r) => {
                   setContent(r.content);
